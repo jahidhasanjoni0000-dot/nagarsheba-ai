@@ -1,0 +1,6 @@
+{
+  "name": "NagarSheba AI",
+  "description": "Automated Civic Complaint Triage & Priority Ranking System for urban municipal authorities in Bangladesh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
