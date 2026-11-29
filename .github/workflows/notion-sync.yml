@@ -1,0 +1,40 @@
+name: Sync Commits to Notion
+
+on:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send commit details to Notion
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          AUTHOR_NAME: ${{ github.event.head_commit.author.name }}
+          COMMIT_TIME: ${{ github.event.head_commit.timestamp }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+        run: |
+          jq -n \
+            --arg db "$NOTION_DATABASE_ID" \
+            --arg msg "$COMMIT_MSG" \
+            --arg author "$AUTHOR_NAME" \
+            --arg time "$COMMIT_TIME" \
+            --arg url "$COMMIT_URL" \
+            '{
+              parent: { database_id: $db },
+              properties: {
+                "Commit Message": { title: [{ text: { content: $msg } }] },
+                "Author": { rich_text: [{ text: { content: $author } }] },
+                "Time": { rich_text: [{ text: { content: $time } }] },
+                "Commit Link": { url: $url }
+              }
+            }' > payload.json
+
+          curl -f -s -S -X POST https://api.notion.com/v1/pages \
+            -H "Authorization: Bearer $NOTION_TOKEN" \
+            -H "Content-Type: application/json" \
+            -H "Notion-Version: 2022-06-28" \
+            --data @payload.json
