@@ -18,3 +18,4 @@ View your app in AI Studio: https://ai.studio/apps/cea4a870-4b40-4ee7-a47d-f9e88
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+   Notion commit sync test
