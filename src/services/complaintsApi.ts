@@ -52,6 +52,9 @@ const INITIAL_SEED_COMPLAINTS: ComplaintRecord[] = [
     image_url: '/src/assets/images/dhaka_medical_waterlogging_1795537854084.jpg',
     submitted_by: 'Farhana Yasmin',
     submittedAt: '24 Nov 2026, 12:15 PM',
+    trust_score: 95,
+    is_suspected_fake: false,
+    verification_reason: 'Photo evidence & multi-citizen crowd reports verified',
     comments: [
       {
         id: 'CMT-104-1',
@@ -86,6 +89,9 @@ const INITIAL_SEED_COMPLAINTS: ComplaintRecord[] = [
     image_url: '/src/assets/images/mirpur_circle_pothole_1795537854187.jpg',
     submitted_by: 'Tanvir Ahmed',
     submittedAt: '24 Nov 2026, 11:30 AM',
+    trust_score: 92,
+    is_suspected_fake: false,
+    verification_reason: 'Photo evidence & crowd reports confirmed',
     comments: [
       {
         id: 'CMT-103-1',
@@ -122,6 +128,9 @@ const INITIAL_SEED_COMPLAINTS: ComplaintRecord[] = [
     image_url: '/src/assets/images/uttara_drain_collapse_1795537854861.jpg',
     submitted_by: 'Nusrat Jahan',
     submittedAt: '24 Nov 2026, 10:10 AM',
+    trust_score: 86,
+    is_suspected_fake: false,
+    verification_reason: 'Photo evidence & crowd merge verified',
     comments: [
       {
         id: 'CMT-102-1',
@@ -150,6 +159,9 @@ const INITIAL_SEED_COMPLAINTS: ComplaintRecord[] = [
     image_url: '/src/assets/images/dhanmondi_road_hazard_1795537854630.jpg',
     submitted_by: 'Kamrul Hasan',
     submittedAt: '24 Nov 2026, 01:40 AM',
+    trust_score: 82,
+    is_suspected_fake: false,
+    verification_reason: 'Clear hazard details & photo evidence attached',
     comments: [],
     created_at: '2026-11-23T19:40:00Z',
     updated_at: '2026-11-23T19:40:00Z',
@@ -169,7 +181,9 @@ const INITIAL_SEED_COMPLAINTS: ComplaintRecord[] = [
     report_count: 1,
     status: 'Resolved',
     image_url: null,
-    submittedAt: '23 Nov 2026, 05:20 PM',
+    trust_score: 74,
+    is_suspected_fake: false,
+    verification_reason: 'Consistent severity & detailed report',
     comments: [],
     created_at: '2026-11-23T11:20:00Z',
     updated_at: '2026-11-24T03:00:00Z',
@@ -200,6 +214,16 @@ function loadFallbackComplaints(): ComplaintRecord[] {
           submittedAt:
             seedMatch?.submittedAt ??
             formatSubmissionTimestamp(nextItem.created_at),
+        };
+      }
+      if (nextItem.trust_score === undefined) {
+        migrated = true;
+        nextItem = {
+          ...nextItem,
+          trust_score: seedMatch?.trust_score ?? 75,
+          is_suspected_fake: seedMatch?.is_suspected_fake ?? false,
+          verification_reason:
+            seedMatch?.verification_reason ?? 'Standard report verification',
         };
       }
       if (!Array.isArray(nextItem.comments)) {
@@ -282,6 +306,138 @@ function resolveSmartDepartment(
   return fallbackDept ?? 'City Corporation';
 }
 
+function isGibberishOrSpamText(text: string): boolean {
+  const cleaned = text.trim();
+  if (!cleaned) return true;
+
+  // Repeated single character like "aaaaaaaa" or "11111111"
+  if (/^(.)\1{4,}$/i.test(cleaned)) return true;
+
+  // Common keyboard mash / prank tokens
+  if (
+    /^(asdf+|qwerty+|zxcv+|test+|fake+|prank+|lol+|haha+|abcd+)$/i.test(
+      cleaned.replace(/\s+/g, '')
+    )
+  ) {
+    return true;
+  }
+
+  // Long Latin token without vowels (likely random key mash)
+  const latinWords = cleaned.match(/[a-zA-Z]{6,}/g) ?? [];
+  const hasConsonantMash = latinWords.some(
+    (word) => !/[aeiouyAEIOUY]/.test(word) || /(.)\1{3,}/.test(word)
+  );
+  if (hasConsonantMash) return true;
+
+  return false;
+}
+
+function validateSubmissionGuard(
+  input: ComplaintSubmissionInput,
+  existingComplaints: ComplaintRecord[]
+): string | null {
+  const road = input.road_name.trim();
+  const desc = input.description.trim();
+
+  if (isGibberishOrSpamText(road)) {
+    return 'Please enter a valid road, area, or landmark name instead of random characters.';
+  }
+
+  if (isGibberishOrSpamText(desc)) {
+    return 'Please describe the actual road or civic hazard clearly rather than test or random text.';
+  }
+
+  // Prevent rapid identical spam from same user within 30 seconds
+  const submitter = (input.submitted_by ?? 'Verified Citizen').trim().toLowerCase();
+  const nowMs = Date.now();
+  const recentDuplicate = existingComplaints.some((item) => {
+    const sameUser = (item.submitted_by ?? '').trim().toLowerCase() === submitter;
+    const sameDesc = item.description.trim().toLowerCase() === desc.toLowerCase();
+    const createdMs = new Date(item.created_at).getTime();
+    const withinWindow = !Number.isNaN(createdMs) && nowMs - createdMs < 30_000;
+    return sameUser && sameDesc && withinWindow;
+  });
+
+  if (recentDuplicate) {
+    return 'Duplicate report detected. You just submitted this exact hazard description moments ago.';
+  }
+
+  return null;
+}
+
+function evaluateTrustAndFlag(
+  input: ComplaintSubmissionInput,
+  hasImage: boolean,
+  existingComplaints: ComplaintRecord[]
+): { trust_score: number; is_suspected_fake: boolean; verification_reason: string } {
+  let score = 68;
+  const reasons: string[] = [];
+  const descLower = input.description.toLowerCase();
+  const submitter = (input.submitted_by ?? '').trim().toLowerCase();
+
+  // Reward previous non-dismissed reports by this user
+  const priorValidReports = existingComplaints.filter(
+    (c) =>
+      (c.submitted_by ?? '').trim().toLowerCase() === submitter &&
+      c.status !== 'Dismissed Fake'
+  ).length;
+  const priorFakeReports = existingComplaints.filter(
+    (c) =>
+      (c.submitted_by ?? '').trim().toLowerCase() === submitter &&
+      c.status === 'Dismissed Fake'
+  ).length;
+
+  if (hasImage) {
+    score += 14;
+    reasons.push('Photo evidence attached');
+  } else {
+    reasons.push('No photo attached');
+  }
+
+  if (input.description.trim().length >= 35) {
+    score += 8;
+    reasons.push('Detailed description');
+  }
+
+  if (priorValidReports > 0) {
+    score += Math.min(8, priorValidReports * 3);
+  }
+
+  if (priorFakeReports > 0) {
+    score -= Math.min(35, priorFakeReports * 15);
+    reasons.push(`User has ${priorFakeReports} prior dismissed report(s)`);
+  }
+
+  // Soft contradiction check: Severe + Hospital/School selected, but description mentions minor/tiny/joke
+  const mentionsMinor = /\b(minor|tiny|small|little|scratch|joke|funny|test)\b/i.test(
+    descLower
+  );
+  if (
+    input.damage_severity === 'Severe' &&
+    input.zone_criticality === 'Hospital/School' &&
+    mentionsMinor
+  ) {
+    score -= 22;
+    reasons.push('Severity vs. description mismatch');
+  }
+
+  // Very short description with high severity
+  if (input.description.trim().length < 18 && input.damage_severity === 'Severe') {
+    score -= 10;
+    reasons.push('Brief text for severe claim');
+  }
+
+  const boundedTrust = Math.min(99, Math.max(15, Math.round(score)));
+  const isSuspectedFake = boundedTrust < 55 || priorFakeReports >= 2;
+
+  return {
+    trust_score: boundedTrust,
+    is_suspected_fake: isSuspectedFake,
+    verification_reason:
+      reasons.length > 0 ? reasons.join(' · ') : 'Standard citizen report',
+  };
+}
+
 function classifyUrgency(score: number): { urgency: UrgencyLevel; sla: string } {
   if (score >= 80) {
     return { urgency: 'Critical', sla: 'Within 6 Hours' };
@@ -333,6 +489,11 @@ function normalizeServerComplaint(raw: Record<string, unknown>): ComplaintRecord
         : formatSubmissionTimestamp(
             String(raw.created_at ?? new Date().toISOString())
           ),
+    trust_score: raw.trust_score !== undefined ? Number(raw.trust_score) : 75,
+    is_suspected_fake: Boolean(raw.is_suspected_fake ?? false),
+    verification_reason: raw.verification_reason
+      ? String(raw.verification_reason)
+      : 'Standard report verification',
     comments: Array.isArray(raw.comments)
       ? (raw.comments as Array<Record<string, unknown>>).map((c, idx) => {
           const rawReply = c.official_reply as Record<string, unknown> | null | undefined;
@@ -400,6 +561,12 @@ export async function fetchComplaints(): Promise<{
 export async function submitComplaint(
   input: ComplaintSubmissionInput
 ): Promise<{ receipt: TriageReceipt; complaints: ComplaintRecord[]; usingFallback: boolean }> {
+  const preExistingList = loadFallbackComplaints();
+  const guardMessage = validateSubmissionGuard(input, preExistingList);
+  if (guardMessage) {
+    throw new Error(guardMessage);
+  }
+
   const resolvedDept = resolveSmartDepartment(
     input.road_name,
     input.description,
@@ -456,7 +623,7 @@ export async function submitComplaint(
   } catch {
     window.clearTimeout(timeoutId);
 
-    const existingList = loadFallbackComplaints();
+    const existingList = preExistingList;
     const incomingKey = normalizeRoadKey(input.road_name);
     const nowIso = new Date().toISOString();
 
@@ -469,8 +636,14 @@ export async function submitComplaint(
       }
     }
 
+    const trustMeta = evaluateTrustAndFlag(
+      input,
+      Boolean(uploadedImageUrl || input.imageFile),
+      existingList
+    );
+
     const matchIndex = existingList.findIndex((item) => {
-      if (item.status === 'Resolved') return false;
+      if (item.status === 'Resolved' || item.status === 'Dismissed Fake') return false;
       const existingKey = normalizeRoadKey(item.road_name);
       return (
         existingKey === incomingKey ||
@@ -511,6 +684,11 @@ export async function submitComplaint(
         nnMerged.assigned_department ?? target.assigned_department
       );
 
+      const mergedTrust = Math.min(
+        99,
+        Math.max(target.trust_score ?? 75, trustMeta.trust_score, 84)
+      );
+
       const updatedComplaint: ComplaintRecord = {
         ...target,
         traffic_volume: mergedTraffic,
@@ -525,6 +703,9 @@ export async function submitComplaint(
         recommended_sla: sla,
         report_count: nextCount,
         image_url: uploadedImageUrl ?? target.image_url,
+        trust_score: mergedTrust,
+        is_suspected_fake: false,
+        verification_reason: `Crowd-merged (${nextCount} reports) · ${trustMeta.verification_reason}`,
         updated_at: nowIso,
       };
 
@@ -576,6 +757,9 @@ export async function submitComplaint(
       image_url: uploadedImageUrl,
       submitted_by: input.submitted_by?.trim() || 'Verified Citizen',
       submittedAt,
+      trust_score: trustMeta.trust_score,
+      is_suspected_fake: trustMeta.is_suspected_fake,
+      verification_reason: trustMeta.verification_reason,
       comments: [],
       created_at: nowIso,
       updated_at: nowIso,
@@ -638,6 +822,7 @@ export async function updateComplaintStatus(
         updatedItem = {
           ...item,
           status,
+          is_suspected_fake: status === 'Dismissed Fake' ? true : item.is_suspected_fake,
           updated_at: nowIso,
         };
         return updatedItem;
