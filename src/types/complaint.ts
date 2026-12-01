@@ -16,7 +16,11 @@ export type Department =
   | 'Roads & Highways'
   | 'DESCO';
 
-export type ComplaintStatus = 'Pending' | 'Team Dispatched' | 'Resolved';
+export type ComplaintStatus =
+  | 'Pending'
+  | 'Team Dispatched'
+  | 'Resolved'
+  | 'Dismissed Fake';
 
 export type AppRole = 'citizen' | 'authority';
 
@@ -77,6 +81,9 @@ export interface ComplaintRecord {
   comments: CitizenComment[];
   created_at: string;
   updated_at: string;
+  trust_score?: number;
+  is_suspected_fake?: boolean;
+  verification_reason?: string;
 }
 
 export interface ComplaintSubmissionInput {
