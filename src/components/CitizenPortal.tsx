@@ -38,11 +38,14 @@ interface CitizenPortalProps {
   onAddComment: (id: string, input: CommentSubmissionInput) => Promise<void>;
 }
 
-const ZONE_OPTIONS: ZoneCriticality[] = [
+type ZoneOption = ZoneCriticality | 'Others';
+
+const ZONE_OPTIONS: ZoneOption[] = [
   'Hospital/School',
   'Main Highway',
   'Commercial Hub',
   'Residential Lane',
+  'Others',
 ];
 
 const TRAFFIC_OPTIONS: TrafficVolume[] = ['Low', 'Medium', 'High'];
@@ -51,7 +54,7 @@ const SEVERITY_OPTIONS: DamageSeverity[] = ['Minor', 'Moderate', 'Severe'];
 interface SamplePreset {
   label: string;
   road_name: string;
-  zone_criticality: ZoneCriticality;
+  zone_criticality: ZoneOption;
   description: string;
   traffic_volume: TrafficVolume;
   damage_severity: DamageSeverity;
@@ -130,7 +133,8 @@ export function CitizenPortal({
 }: CitizenPortalProps) {
   const [roadName, setRoadName] = useState('');
   const [zoneCriticality, setZoneCriticality] =
-    useState<ZoneCriticality>('Hospital/School');
+    useState<ZoneOption>('Hospital/School');
+  const [customZoneNote, setCustomZoneNote] = useState('');
   const [description, setDescription] = useState('');
   const [trafficVolume, setTrafficVolume] = useState<TrafficVolume>('High');
   const [damageSeverity, setDamageSeverity] = useState<DamageSeverity>('Severe');
@@ -193,6 +197,9 @@ export function CitizenPortal({
   const applySamplePreset = (preset: SamplePreset) => {
     setRoadName(preset.road_name);
     setZoneCriticality(preset.zone_criticality);
+    if (preset.zone_criticality !== 'Others') {
+      setCustomZoneNote('');
+    }
     setDescription(preset.description);
     setTrafficVolume(preset.traffic_volume);
     setDamageSeverity(preset.damage_severity);
@@ -211,13 +218,18 @@ export function CitizenPortal({
       return;
     }
 
+    const finalDescription =
+      zoneCriticality === 'Others' && customZoneNote.trim()
+        ? `${description.trim()} [Zone Type: ${customZoneNote.trim()}]`
+        : description.trim();
+
     setFormError('');
     setIsSubmitting(true);
     try {
       await onSubmitReport({
         road_name: roadName,
-        zone_criticality: zoneCriticality,
-        description,
+        zone_criticality: zoneCriticality as ZoneCriticality,
+        description: finalDescription,
         traffic_volume: trafficVolume,
         damage_severity: damageSeverity,
         imageFile,
@@ -225,6 +237,7 @@ export function CitizenPortal({
       });
 
       setRoadName('');
+      setCustomZoneNote('');
       setDescription('');
       handleImageSelect(null);
       if (fileInputRef.current) {
@@ -371,9 +384,13 @@ export function CitizenPortal({
                   <select
                     id="zone-criticality"
                     value={zoneCriticality}
-                    onChange={(e) =>
-                      setZoneCriticality(e.target.value as ZoneCriticality)
-                    }
+                    onChange={(e) => {
+                      const nextZone = e.target.value as ZoneOption;
+                      setZoneCriticality(nextZone);
+                      if (nextZone !== 'Others') {
+                        setCustomZoneNote('');
+                      }
+                    }}
                     className="w-full px-3 py-2 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
                   >
                     {ZONE_OPTIONS.map((zone) => (
@@ -384,6 +401,25 @@ export function CitizenPortal({
                   </select>
                 </div>
               </div>
+
+              {zoneCriticality === 'Others' && (
+                <div>
+                  <label
+                    htmlFor="custom-zone-note"
+                    className="block text-xs font-medium text-[#0F172A] mb-1.5"
+                  >
+                    Specify Location / Zone Type <span className="text-[#64748B] font-normal">(Optional)</span>
+                  </label>
+                  <input
+                    id="custom-zone-note"
+                    type="text"
+                    value={customZoneNote}
+                    onChange={(e) => setCustomZoneNote(e.target.value)}
+                    placeholder="e.g., Foot overbridge, Market alley, Park entrance"
+                    className="w-full px-3 py-2 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
+                  />
+                </div>
+              )}
             </div>
 
             {/* Card 2: Issue Description + Compact Quick Samples Dropdown */}
