@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Ban,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -15,6 +16,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   X,
@@ -70,6 +72,10 @@ function formatCommentTimestamp(iso: string): string {
   });
 }
 
+function isClosedStatus(status: ComplaintStatus): boolean {
+  return status === 'Resolved' || status === 'Dismissed Fake';
+}
+
 export function AuthorityCommandCenter({
   currentUser,
   complaints,
@@ -89,9 +95,11 @@ export function AuthorityCommandCenter({
   const [savingReplyKey, setSavingReplyKey] = useState<string | null>(null);
 
   const metrics = useMemo(() => {
-    const active = complaints.filter((c) => c.status !== 'Resolved');
+    const active = complaints.filter((c) => !isClosedStatus(c.status));
     const critical = active.filter((c) => c.urgency_level === 'Critical');
-    const hotspots = complaints.filter((c) => c.report_count > 1);
+    const hotspots = complaints.filter(
+      (c) => c.status !== 'Dismissed Fake' && c.report_count > 1
+    );
     const resolved = complaints.filter((c) => c.status === 'Resolved');
     return {
       totalActive: active.length,
@@ -129,14 +137,14 @@ export function AuthorityCommandCenter({
     });
 
     const activeItems = filtered
-      .filter((item) => item.status !== 'Resolved')
+      .filter((item) => !isClosedStatus(item.status))
       .sort((a, b) => b.priority_score - a.priority_score);
 
-    const resolvedItems = filtered
-      .filter((item) => item.status === 'Resolved')
+    const archivedItems = filtered
+      .filter((item) => isClosedStatus(item.status))
       .sort((a, b) => b.priority_score - a.priority_score);
 
-    return { activeItems, resolvedItems };
+    return { activeItems, archivedItems };
   }, [complaints, departmentFilter, urgencyFilter, searchQuery]);
 
   const handleStatusChange = async (id: string, nextStatus: ComplaintStatus) => {
@@ -206,18 +214,23 @@ export function AuthorityCommandCenter({
   const renderQueueCard = (item: ComplaintRecord, rankNumber: number | null) => {
     const isRankOne = rankNumber === 1;
     const isBusy = updatingId === item.id;
-    const isResolved = item.status === 'Resolved';
+    const isClosed = isClosedStatus(item.status);
+    const isDismissedFake = item.status === 'Dismissed Fake';
     const isDispatched = item.status === 'Team Dispatched';
     const comments = Array.isArray(item.comments) ? item.comments : [];
     const isCommentsOpen = Boolean(expandedCommentIds[item.id]);
+    const trustScore = item.trust_score ?? 75;
+    const isSuspectedFake = Boolean(item.is_suspected_fake) || trustScore < 55;
 
     return (
       <article
         key={item.id}
         className={`bg-white border rounded-xl p-4 sm:p-5 transition-colors ${
-          isRankOne
-            ? 'border-[#0F172A]'
-            : 'border-[#E2E8F0] hover:border-slate-300'
+          isDismissedFake
+            ? 'border-rose-200 bg-rose-50/20 opacity-85'
+            : isRankOne
+              ? 'border-[#0F172A]'
+              : 'border-[#E2E8F0] hover:border-slate-300'
         }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-5">
@@ -243,8 +256,18 @@ export function AuthorityCommandCenter({
                 </span>
               </div>
             ) : (
-              <div className="w-14 h-14 rounded-lg flex flex-col items-center justify-center border bg-emerald-50 text-emerald-700 border-emerald-200">
-                <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+              <div
+                className={`w-14 h-14 rounded-lg flex flex-col items-center justify-center border ${
+                  isDismissedFake
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                {isDismissedFake ? (
+                  <Ban className="w-5 h-5" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+                )}
               </div>
             )}
 
@@ -265,7 +288,34 @@ export function AuthorityCommandCenter({
               <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium text-[#475569] bg-slate-100 border border-[#E2E8F0] rounded-md">
                 {item.zone_criticality}
               </span>
-              <StatusBadge status={item.status} />
+              {isDismissedFake ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold text-rose-800 bg-rose-100 border border-rose-200 rounded-md">
+                  <Ban className="w-3 h-3" aria-hidden="true" />
+                  Dismissed Fake
+                </span>
+              ) : (
+                <StatusBadge status={item.status} />
+              )}
+
+              {isSuspectedFake && !isDismissedFake && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold text-amber-900 bg-amber-100 border border-amber-300 rounded-md">
+                  <ShieldAlert className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  Needs Verification
+                </span>
+              )}
+
+              <span
+                className={`inline-flex items-center px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md border tabular-nums ${
+                  trustScore >= 75
+                    ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                    : trustScore >= 55
+                      ? 'text-slate-700 bg-slate-100 border-slate-200'
+                      : 'text-rose-800 bg-rose-50 border-rose-200'
+                }`}
+              >
+                Trust: {trustScore}%
+              </span>
+
               {item.report_count > 1 && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md tabular-nums">
                   <GitMerge className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -277,6 +327,15 @@ export function AuthorityCommandCenter({
             <p className="text-sm text-[#475569] leading-relaxed">
               {item.description}
             </p>
+
+            {item.verification_reason && (
+              <p className="text-[11px] text-[#64748B]">
+                Verification Signal:{' '}
+                <span className="font-medium text-[#475569]">
+                  {item.verification_reason}
+                </span>
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#64748B] pt-0.5">
               <span>
@@ -369,7 +428,7 @@ export function AuthorityCommandCenter({
                 )}
               </button>
 
-              {!isResolved ? (
+              {!isClosed ? (
                 <>
                   <button
                     type="button"
@@ -409,6 +468,16 @@ export function AuthorityCommandCenter({
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Mark Resolved</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handleStatusChange(item.id, 'Dismissed Fake')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Dismiss Fake</span>
                   </button>
                 </>
               ) : (
@@ -766,7 +835,7 @@ export function AuthorityCommandCenter({
               />
             ))}
           </div>
-        ) : rankedQueue.activeItems.length === 0 && rankedQueue.resolvedItems.length === 0 ? (
+        ) : rankedQueue.activeItems.length === 0 && rankedQueue.archivedItems.length === 0 ? (
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-10 text-center">
             <p className="text-sm font-semibold text-[#0F172A]">
               No matching complaints in the priority queue
@@ -792,15 +861,15 @@ export function AuthorityCommandCenter({
               renderQueueCard(item, index + 1)
             )}
 
-            {rankedQueue.resolvedItems.length > 0 && (
+            {rankedQueue.archivedItems.length > 0 && (
               <div className="pt-4 space-y-3">
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-semibold text-[#64748B] whitespace-nowrap">
-                    Resolved Archive ({rankedQueue.resolvedItems.length})
+                    Resolved &amp; Dismissed Archive ({rankedQueue.archivedItems.length})
                   </span>
                   <div className="h-px flex-1 bg-[#E2E8F0]" />
                 </div>
-                {rankedQueue.resolvedItems.map((item) =>
+                {rankedQueue.archivedItems.map((item) =>
                   renderQueueCard(item, null)
                 )}
               </div>
