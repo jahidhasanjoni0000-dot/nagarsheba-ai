@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  BadgeCheck,
   Building2,
   KeyRound,
   Mail,
@@ -18,6 +19,7 @@ interface StoredCitizenAccount {
   id: string;
   name: string;
   identifier: string;
+  nid?: string;
   password: string;
 }
 
@@ -49,6 +51,18 @@ function saveCitizenAccounts(accounts: StoredCitizenAccount[]): void {
   }
 }
 
+function isValidBdPhoneOrEmail(value: string): boolean {
+  const cleaned = value.replace(/[\s-]+/g, '');
+  const isBdPhone = /^(?:\+?88)?01[3-9]\d{8}$/.test(cleaned);
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+  return isBdPhone || isEmail;
+}
+
+function isValidNidNumber(value: string): boolean {
+  const digits = value.replace(/[\s-]+/g, '');
+  return /^(\d{10}|\d{13}|\d{17})$/.test(digits);
+}
+
 interface AuthCardProps {
   initialTab?: AuthTab;
   noticeMessage?: string | null;
@@ -70,6 +84,7 @@ export function AuthCard({
   // Citizen fields
   const [fullName, setFullName] = useState('');
   const [citizenIdentifier, setCitizenIdentifier] = useState('');
+  const [citizenNid, setCitizenNid] = useState('');
   const [citizenPassword, setCitizenPassword] = useState('');
 
   // Officer fields
@@ -99,9 +114,12 @@ export function AuthCard({
     const cleanIdentifier = citizenIdentifier.trim();
     const cleanPassword = citizenPassword.trim();
     const cleanName = fullName.trim();
+    const cleanNid = citizenNid.trim();
 
-    if (!cleanIdentifier) {
-      setError('Please enter your Phone number or Email address.');
+    if (!cleanIdentifier || !isValidBdPhoneOrEmail(cleanIdentifier)) {
+      setError(
+        'Please enter a valid 11-digit BD mobile number (01XXXXXXXXX) or email address.'
+      );
       return;
     }
     if (cleanPassword.length < 4) {
@@ -113,8 +131,13 @@ export function AuthCard({
     const normalizedId = cleanIdentifier.toLowerCase();
 
     if (citizenMode === 'register') {
-      if (!cleanName) {
-        setError('Full Name is required to register a new Citizen account.');
+      if (cleanName.length < 3) {
+        setError('Please enter your full name (at least 3 characters).');
+        return;
+      }
+
+      if (cleanNid && !isValidNidNumber(cleanNid)) {
+        setError('NID must be 10, 13, or 17 digits (or leave blank if unavailable).');
         return;
       }
 
@@ -127,9 +150,12 @@ export function AuthCard({
       }
 
       const newAccount: StoredCitizenAccount = {
-        id: `CIT-${Date.now().toString(36).toUpperCase()}`,
+        id: cleanNid
+          ? `NID-${cleanNid.slice(-4)}-${Date.now().toString(36).toUpperCase()}`
+          : `CIT-${Date.now().toString(36).toUpperCase()}`,
         name: cleanName,
         identifier: cleanIdentifier,
+        nid: cleanNid || undefined,
         password: cleanPassword,
       };
       saveCitizenAccounts([...accounts, newAccount]);
@@ -331,26 +357,58 @@ export function AuthCard({
             </div>
 
             {citizenMode === 'register' && (
-              <div>
-                <label
-                  htmlFor="citizen-full-name"
-                  className="block text-sm font-medium text-[#0F172A] mb-1.5"
-                >
-                  Full Name <span className="text-red-600">*</span>
-                </label>
-                <input
-                  id="citizen-full-name"
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => {
-                    setFullName(e.target.value);
-                    if (error) setError('');
-                  }}
-                  placeholder="e.g., Rahim Ahmed"
-                  className="w-full px-3.5 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
-                />
-              </div>
+              <>
+                <div>
+                  <label
+                    htmlFor="citizen-full-name"
+                    className="block text-sm font-medium text-[#0F172A] mb-1.5"
+                  >
+                    Full Name <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    id="citizen-full-name"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      if (error) setError('');
+                    }}
+                    placeholder="e.g., Rahim Ahmed"
+                    className="w-full px-3.5 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="citizen-nid"
+                    className="block text-sm font-medium text-[#0F172A] mb-1.5"
+                  >
+                    NID / Citizen ID{' '}
+                    <span className="text-xs font-normal text-[#64748B]">
+                      (Optional · Boosts Report Trust Score)
+                    </span>
+                  </label>
+                  <div className="relative">
+                    <BadgeCheck
+                      className="w-4 h-4 text-[#0F766E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="citizen-nid"
+                      type="text"
+                      inputMode="numeric"
+                      value={citizenNid}
+                      onChange={(e) => {
+                        setCitizenNid(e.target.value);
+                        if (error) setError('');
+                      }}
+                      placeholder="10, 13, or 17-digit National ID"
+                      className="w-full pl-9 pr-3.5 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
+                    />
+                  </div>
+                </div>
+              </>
             )}
 
             <div>
@@ -358,7 +416,7 @@ export function AuthCard({
                 htmlFor="citizen-identifier"
                 className="block text-sm font-medium text-[#0F172A] mb-1.5"
               >
-                Phone / Email
+                Mobile Number / Email <span className="text-red-600">*</span>
               </label>
               <div className="relative">
                 <Mail
@@ -373,7 +431,7 @@ export function AuthCard({
                     setCitizenIdentifier(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="e.g., 01711-000000 or rahim@citizen.bd"
+                  placeholder="e.g., 01711000000 or rahim@citizen.bd"
                   className="w-full pl-9 pr-3.5 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
                 />
               </div>
