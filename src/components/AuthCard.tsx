@@ -23,15 +23,6 @@ interface StoredCitizenAccount {
 
 const CITIZEN_ACCOUNTS_KEY = 'nagarsheba_citizen_accounts_v1';
 
-const DEFAULT_CITIZEN_ACCOUNTS: StoredCitizenAccount[] = [
-  {
-    id: 'CIT-DEMO-01',
-    name: 'Rahim Ahmed',
-    identifier: 'rahim@citizen.bd',
-    password: 'citizen123',
-  },
-];
-
 const DEPARTMENTS: Department[] = [
   'WASA',
   'City Corporation',
@@ -42,19 +33,11 @@ const DEPARTMENTS: Department[] = [
 function loadCitizenAccounts(): StoredCitizenAccount[] {
   try {
     const raw = localStorage.getItem(CITIZEN_ACCOUNTS_KEY);
-    if (!raw) {
-      localStorage.setItem(
-        CITIZEN_ACCOUNTS_KEY,
-        JSON.stringify(DEFAULT_CITIZEN_ACCOUNTS)
-      );
-      return [...DEFAULT_CITIZEN_ACCOUNTS];
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as StoredCitizenAccount[];
-    return Array.isArray(parsed) && parsed.length > 0
-      ? parsed
-      : [...DEFAULT_CITIZEN_ACCOUNTS];
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return [...DEFAULT_CITIZEN_ACCOUNTS];
+    return [];
   }
 }
 
@@ -168,7 +151,7 @@ export function AuthCard({
     );
     if (!matched) {
       setError(
-        'Invalid credentials. Register a new Citizen account or use Quick Demo Citizen Login.'
+        'Invalid credentials. Please check your Phone/Email and password, or register a new Citizen account.'
       );
       return;
     }
@@ -182,16 +165,6 @@ export function AuthCard({
     });
   };
 
-  const handleQuickDemoCitizen = () => {
-    setError('');
-    onLoginSuccess({
-      id: 'CIT-DEMO-01',
-      name: 'Rahim Ahmed',
-      identifier: 'rahim@citizen.bd',
-      role: 'citizen',
-    });
-  };
-
   const handleOfficerSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const cleanOfficerId = officerIdentifier.trim();
@@ -200,7 +173,7 @@ export function AuthCard({
       return;
     }
     if (officerPasscode.trim() !== 'admin123') {
-      setError('Invalid municipal officer passcode. Use admin123 or Quick Demo Officer Login.');
+      setError('Invalid municipal officer passcode. Please verify your credentials.');
       return;
     }
 
@@ -213,17 +186,6 @@ export function AuthCard({
       id: `OFF-${Date.now().toString(36).toUpperCase()}`,
       name: derivedName.replace(/\b\w/g, (ch) => ch.toUpperCase()),
       identifier: cleanOfficerId,
-      role: 'officer',
-      department: officerDepartment,
-    });
-  };
-
-  const handleQuickDemoOfficer = () => {
-    setError('');
-    onLoginSuccess({
-      id: 'OFF-DNCC-01',
-      name: 'Engr. Tariq Mahmud',
-      identifier: officerIdentifier.trim() || 'officer@dncc.gov.bd',
       role: 'officer',
       department: officerDepartment,
     });
@@ -437,7 +399,7 @@ export function AuthCard({
                     setCitizenPassword(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Enter password (demo: citizen123)"
+                  placeholder="Enter your password"
                   className="w-full pl-9 pr-3.5 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
                 />
               </div>
@@ -452,7 +414,7 @@ export function AuthCard({
               </div>
             )}
 
-            <div className="space-y-2.5 pt-1">
+            <div className="pt-1">
               <button
                 type="submit"
                 className="w-full py-2.5 px-4 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#0D635C] rounded-lg transition-colors cursor-pointer"
@@ -468,14 +430,6 @@ export function AuthCard({
                     <span>Sign In to Citizen Portal</span>
                   </>
                 )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleQuickDemoCitizen}
-                className="w-full py-2.5 px-4 text-sm font-semibold text-[#0F766E] bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors cursor-pointer"
-              >
-                Quick Demo Citizen Login (Rahim Ahmed • Citizen)
               </button>
             </div>
           </form>
@@ -554,7 +508,7 @@ export function AuthCard({
                     setOfficerPasscode(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Enter passcode (admin123)"
+                  placeholder="Enter municipal officer passcode"
                   className="w-full pl-9 pr-3.5 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
                 />
               </div>
@@ -569,21 +523,13 @@ export function AuthCard({
               </div>
             )}
 
-            <div className="space-y-2.5 pt-1">
+            <div className="pt-1">
               <button
                 type="submit"
                 className="w-full py-2.5 px-4 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[#0F172A] hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                 <span>Sign In to Authority Command Center</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleQuickDemoOfficer}
-                className="w-full py-2.5 px-4 text-sm font-semibold text-[#0F766E] bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors cursor-pointer"
-              >
-                Quick Demo Officer Login ({officerDepartment})
               </button>
             </div>
           </form>
