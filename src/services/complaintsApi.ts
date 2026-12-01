@@ -248,77 +248,38 @@ function normalizeRoadKey(name: string): string {
     .trim();
 }
 
-function inferDepartment(description: string, zone: ZoneCriticality): Department {
-  const text = description.toLowerCase();
-  if (
-    /(waterlog|flood|stagnant|drainage|sewer|manhole|wasa|submerged|overflow|water pipe|leak)/i.test(
-      text
-    )
-  ) {
-    return 'WASA';
-  }
-  if (
-    /(electric|pole|wire|cable|transformer|desco|spark|voltage|live wire|streetlight|power)/i.test(
-      text
-    )
-  ) {
-    return 'DESCO';
-  }
-  if (
-    zone === 'Main Highway' ||
-    /(highway|flyover|crater|arterial|bridge|expressway|median|rhd|bus lane)/i.test(text)
-  ) {
-    return 'Roads & Highways';
-  }
-  return 'City Corporation';
-}
-
-function computePriorityScore(
-  zone: ZoneCriticality,
-  traffic: TrafficVolume,
-  severity: DamageSeverity,
+function resolveSmartDepartment(
+  roadName: string,
   description: string,
-  reportCount: number
-): number {
-  const zoneWeights: Record<ZoneCriticality, number> = {
-    'Hospital/School': 32,
-    'Main Highway': 26,
-    'Commercial Hub': 20,
-    'Residential Lane': 13,
-  };
-  const trafficWeights: Record<TrafficVolume, number> = {
-    High: 21,
-    Medium: 13,
-    Low: 6,
-  };
-  const severityWeights: Record<DamageSeverity, number> = {
-    Severe: 27,
-    Moderate: 16,
-    Minor: 7,
-  };
+  zone: ZoneCriticality,
+  fallbackDept?: Department
+): Department {
+  const combined = `${roadName} ${description}`.toLowerCase();
 
-  let nlpRiskBoost = 2.0;
-  const text = description.toLowerCase();
-  if (/(ambulance|hospital|emergency|school|children|live wire|spark|sinkhole|collapse)/i.test(text)) {
-    nlpRiskBoost += 6.5;
-  }
-  if (/(knee-deep|waist|submerged|flood|crater|blocked|accident|impassable|open trench)/i.test(text)) {
-    nlpRiskBoost += 4.5;
-  }
-  if (/(broken|exposed|dark|slippery|congested|overflow)/i.test(text)) {
-    nlpRiskBoost += 2.0;
-  }
+  const hasWaterKeywords =
+    /(water|wasa|pipe|drain|drainage|sewer|sewage|flood|waterlog|stagnant|submerged|overflow|leak|pani|jol|পানি|জল|ড্রেন|পাইপ|জলাবদ্ধতা|সুয়ারেজ)/i.test(
+      combined
+    );
+  const hasElectricKeywords =
+    /(electric|electricity|desco|power|wire|cable|transformer|pole|spark|voltage|outage|load\s*shedding|streetlight|bidyut|current|বিদ্যুৎ|কারেন্ট|তার|খুঁটি|ট্রান্সফরমার|লোডশেডিং)/i.test(
+      combined
+    );
+  const hasRoadKeywords =
+    /(road|highway|pothole|crater|asphalt|bridge|flyover|expressway|rhd|bus\s*lane|broken\s*road|damage|rasta|রাস্তা|সড়ক|গর্ত|হাইওয়ে|ব্রিজ|ফ্লাইওভার)/i.test(
+      combined
+    );
+  const hasCityCorpKeywords =
+    /(garbage|waste|trash|bin|dump|footpath|sidewalk|manhole|mosquito|moyla|ময়লা|আবর্জনা|বর্জ্য|ফুটপাত|মশা)/i.test(
+      combined
+    );
 
-  const crowdBoost = Math.min((reportCount - 1) * 3.8, 15.0);
-  const raw =
-    zoneWeights[zone] +
-    trafficWeights[traffic] +
-    severityWeights[severity] +
-    nlpRiskBoost +
-    crowdBoost;
+  if (hasWaterKeywords && !hasRoadKeywords) return 'WASA';
+  if (hasElectricKeywords) return 'DESCO';
+  if (hasRoadKeywords || zone === 'Main Highway') return 'Roads & Highways';
+  if (hasWaterKeywords) return 'WASA';
+  if (hasCityCorpKeywords) return 'City Corporation';
 
-  const bounded = Math.min(99.4, Math.max(12.0, Number(raw.toFixed(1))));
-  return bounded;
+  return fallbackDept ?? 'City Corporation';
 }
 
 function classifyUrgency(score: number): { urgency: UrgencyLevel; sla: string } {
@@ -439,12 +400,19 @@ export async function fetchComplaints(): Promise<{
 export async function submitComplaint(
   input: ComplaintSubmissionInput
 ): Promise<{ receipt: TriageReceipt; complaints: ComplaintRecord[]; usingFallback: boolean }> {
+  const resolvedDept = resolveSmartDepartment(
+    input.road_name,
+    input.description,
+    input.zone_criticality
+  );
+
   const formData = new FormData();
   formData.append('road_name', input.road_name.trim());
   formData.append('zone_criticality', input.zone_criticality);
   formData.append('description', input.description.trim());
   formData.append('traffic_volume', input.traffic_volume);
   formData.append('damage_severity', input.damage_severity);
+  formData.append('assigned_department', resolvedDept);
   if (input.submitted_by) {
     formData.append('submitted_by', input.submitted_by);
   }
@@ -488,7 +456,6 @@ export async function submitComplaint(
   } catch {
     window.clearTimeout(timeoutId);
 
-    // Graceful preview fallback with deterministic NLP triage & crowd merging
     const existingList = loadFallbackComplaints();
     const incomingKey = normalizeRoadKey(input.road_name);
     const nowIso = new Date().toISOString();
@@ -528,93 +495,107 @@ export async function submitComplaint(
           : target.traffic_volume === 'Medium' || input.traffic_volume === 'Medium'
             ? 'Medium'
             : 'Low';
-            const nnMerged = predictWithNeuralNetwork({
-              description: `${target.description} ${input.description}`,
-              zone_criticality: target.zone_criticality,
-              traffic_volume: mergedTraffic,
-              damage_severity: mergedSeverity,
-              report_count: nextCount,
-            });
-            const finalScore = Math.max(target.priority_score, nnMerged.priority_score);
-            const { urgency, sla } = classifyUrgency(finalScore);
-      
-            const updatedComplaint: ComplaintRecord = {
-              ...target,
-              traffic_volume: mergedTraffic,
-              damage_severity: mergedSeverity,
-              description:
-                input.description.trim().length > target.description.length
-                  ? input.description.trim()
-                  : target.description,
-              priority_score: finalScore,
-              urgency_level: urgency,
-              recommended_sla: sla,
-              report_count: nextCount,
-              image_url: uploadedImageUrl ?? target.image_url,
-              updated_at: nowIso,
-            };
-      
-            const nextList = existingList.map((item, idx) =>
-              idx === matchIndex ? updatedComplaint : item
-            );
-            saveFallbackComplaints(nextList);
-      
-            return {
-              receipt: {
-                complaint: updatedComplaint,
-                merged: true,
-                previousReportCount: prevCount,
-                submittedAt,
-              },
-              complaints: nextList,
-              usingFallback: false,
-            };
-          }
-      
-          const nnResult = predictWithNeuralNetwork({
-            description: input.description,
-            zone_criticality: input.zone_criticality,
-            traffic_volume: input.traffic_volume,
-            damage_severity: input.damage_severity,
-            report_count: 1,
-          });
-      
-          const createdComplaint: ComplaintRecord = {
-            id: `NS-2026-${String(Math.floor(105 + Math.random() * 890))}`,
-            road_name: input.road_name.trim(),
-            zone_criticality: input.zone_criticality,
-            description: input.description.trim(),
-            traffic_volume: input.traffic_volume,
-            damage_severity: input.damage_severity,
-            priority_score: nnResult.priority_score,
-            urgency_level: nnResult.urgency_level,
-            assigned_department: nnResult.assigned_department,
-            recommended_sla: nnResult.recommended_sla,
-            report_count: 1,
-            status: 'Pending',
-            image_url: uploadedImageUrl,
-            submitted_by: input.submitted_by?.trim() || 'Verified Citizen',
-            submittedAt,
-            comments: [],
-            created_at: nowIso,
-            updated_at: nowIso,
-          };
-      
-          const nextList = [createdComplaint, ...existingList];
-          saveFallbackComplaints(nextList);
-      
-          return {
-            receipt: {
-              complaint: createdComplaint,
-              merged: false,
-              previousReportCount: 0,
-              submittedAt,
-            },
-            complaints: nextList,
-            usingFallback: false,
-          };
-        }
-      }
+      const nnMerged = predictWithNeuralNetwork({
+        description: `${target.description} ${input.description}`,
+        zone_criticality: target.zone_criticality,
+        traffic_volume: mergedTraffic,
+        damage_severity: mergedSeverity,
+        report_count: nextCount,
+      });
+      const finalScore = Math.max(target.priority_score, nnMerged.priority_score);
+      const { urgency, sla } = classifyUrgency(finalScore);
+      const updatedDept = resolveSmartDepartment(
+        target.road_name,
+        `${target.description} ${input.description}`,
+        target.zone_criticality,
+        nnMerged.assigned_department ?? target.assigned_department
+      );
+
+      const updatedComplaint: ComplaintRecord = {
+        ...target,
+        traffic_volume: mergedTraffic,
+        damage_severity: mergedSeverity,
+        assigned_department: updatedDept,
+        description:
+          input.description.trim().length > target.description.length
+            ? input.description.trim()
+            : target.description,
+        priority_score: finalScore,
+        urgency_level: urgency,
+        recommended_sla: sla,
+        report_count: nextCount,
+        image_url: uploadedImageUrl ?? target.image_url,
+        updated_at: nowIso,
+      };
+
+      const nextList = existingList.map((item, idx) =>
+        idx === matchIndex ? updatedComplaint : item
+      );
+      saveFallbackComplaints(nextList);
+
+      return {
+        receipt: {
+          complaint: updatedComplaint,
+          merged: true,
+          previousReportCount: prevCount,
+          submittedAt,
+        },
+        complaints: nextList,
+        usingFallback: false,
+      };
+    }
+
+    const nnResult = predictWithNeuralNetwork({
+      description: input.description,
+      zone_criticality: input.zone_criticality,
+      traffic_volume: input.traffic_volume,
+      damage_severity: input.damage_severity,
+      report_count: 1,
+    });
+
+    const finalDept = resolveSmartDepartment(
+      input.road_name,
+      input.description,
+      input.zone_criticality,
+      nnResult.assigned_department
+    );
+
+    const createdComplaint: ComplaintRecord = {
+      id: `NS-2026-${String(Math.floor(105 + Math.random() * 890))}`,
+      road_name: input.road_name.trim(),
+      zone_criticality: input.zone_criticality,
+      description: input.description.trim(),
+      traffic_volume: input.traffic_volume,
+      damage_severity: input.damage_severity,
+      priority_score: nnResult.priority_score,
+      urgency_level: nnResult.urgency_level,
+      assigned_department: finalDept,
+      recommended_sla: nnResult.recommended_sla,
+      report_count: 1,
+      status: 'Pending',
+      image_url: uploadedImageUrl,
+      submitted_by: input.submitted_by?.trim() || 'Verified Citizen',
+      submittedAt,
+      comments: [],
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    const nextList = [createdComplaint, ...existingList];
+    saveFallbackComplaints(nextList);
+
+    return {
+      receipt: {
+        complaint: createdComplaint,
+        merged: false,
+        previousReportCount: 0,
+        submittedAt,
+      },
+      complaints: nextList,
+      usingFallback: false,
+    };
+  }
+}
 
 export async function updateComplaintStatus(
   id: string,
