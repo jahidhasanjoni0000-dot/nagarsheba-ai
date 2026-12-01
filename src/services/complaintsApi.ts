@@ -17,6 +17,7 @@ import type {
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 const STORAGE_KEY = 'nagarsheba_ai_complaints_v1';
+const AUTH_SESSION_KEY = 'nagarsheba_auth_session_v1';
 
 export function formatSubmissionTimestamp(dateInput: Date | string = new Date()): string {
   const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
@@ -264,6 +265,17 @@ function saveFallbackComplaints(items: ComplaintRecord[]): void {
   }
 }
 
+function isNidVerifiedSession(): boolean {
+  try {
+    const raw = localStorage.getItem(AUTH_SESSION_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { id?: string };
+    return typeof parsed?.id === 'string' && parsed.id.startsWith('NID-');
+  } catch {
+    return false;
+  }
+}
+
 function normalizeRoadKey(name: string): string {
   return name
     .toLowerCase()
@@ -310,10 +322,8 @@ function isGibberishOrSpamText(text: string): boolean {
   const cleaned = text.trim();
   if (!cleaned) return true;
 
-  // Repeated single character like "aaaaaaaa" or "11111111"
   if (/^(.)\1{4,}$/i.test(cleaned)) return true;
 
-  // Common keyboard mash / prank tokens
   if (
     /^(asdf+|qwerty+|zxcv+|test+|fake+|prank+|lol+|haha+|abcd+)$/i.test(
       cleaned.replace(/\s+/g, '')
@@ -322,7 +332,6 @@ function isGibberishOrSpamText(text: string): boolean {
     return true;
   }
 
-  // Long Latin token without vowels (likely random key mash)
   const latinWords = cleaned.match(/[a-zA-Z]{6,}/g) ?? [];
   const hasConsonantMash = latinWords.some(
     (word) => !/[aeiouyAEIOUY]/.test(word) || /(.)\1{3,}/.test(word)
@@ -347,9 +356,26 @@ function validateSubmissionGuard(
     return 'Please describe the actual road or civic hazard clearly rather than test or random text.';
   }
 
-  // Prevent rapid identical spam from same user within 30 seconds
   const submitter = (input.submitted_by ?? 'Verified Citizen').trim().toLowerCase();
   const nowMs = Date.now();
+
+  // Repeat-offender cooldown: 5 minutes if user has >= 2 Dismissed Fake reports
+  const userFakeReports = existingComplaints.filter(
+    (item) =>
+      (item.submitted_by ?? '').trim().toLowerCase() === submitter &&
+      item.status === 'Dismissed Fake'
+  );
+  if (userFakeReports.length >= 2) {
+    const latestFakeTime = Math.max(
+      ...userFakeReports.map((r) => new Date(r.updated_at || r.created_at).getTime())
+    );
+    const cooldownMs = 5 * 60 * 1000;
+    if (!Number.isNaN(latestFakeTime) && nowMs - latestFakeTime < cooldownMs) {
+      const minsLeft = Math.max(1, Math.ceil((cooldownMs - (nowMs - latestFakeTime)) / 60000));
+      return `Submission temporarily restricted (${minsLeft} min remaining) due to multiple dismissed fake reports on this account.`;
+    }
+  }
+
   const recentDuplicate = existingComplaints.some((item) => {
     const sameUser = (item.submitted_by ?? '').trim().toLowerCase() === submitter;
     const sameDesc = item.description.trim().toLowerCase() === desc.toLowerCase();
@@ -367,7 +393,7 @@ function validateSubmissionGuard(
 
 function evaluateTrustAndFlag(
   input: ComplaintSubmissionInput,
-  hasImage: boolean,
+  uploadedImageUrl: string | null,
   existingComplaints: ComplaintRecord[]
 ): { trust_score: number; is_suspected_fake: boolean; verification_reason: string } {
   let score = 68;
@@ -375,7 +401,11 @@ function evaluateTrustAndFlag(
   const descLower = input.description.toLowerCase();
   const submitter = (input.submitted_by ?? '').trim().toLowerCase();
 
-  // Reward previous non-dismissed reports by this user
+  if (isNidVerifiedSession()) {
+    score += 10;
+    reasons.push('NID-Verified Citizen');
+  }
+
   const priorValidReports = existingComplaints.filter(
     (c) =>
       (c.submitted_by ?? '').trim().toLowerCase() === submitter &&
@@ -387,9 +417,18 @@ function evaluateTrustAndFlag(
       c.status === 'Dismissed Fake'
   ).length;
 
-  if (hasImage) {
-    score += 14;
-    reasons.push('Photo evidence attached');
+  let isDuplicatePhoto = false;
+  if (uploadedImageUrl) {
+    isDuplicatePhoto = existingComplaints.some(
+      (c) => c.image_url && c.image_url === uploadedImageUrl
+    );
+    if (isDuplicatePhoto) {
+      score -= 32;
+      reasons.push('Duplicate photo reused from an earlier report');
+    } else {
+      score += 14;
+      reasons.push('Unique photo evidence attached');
+    }
   } else {
     reasons.push('No photo attached');
   }
@@ -408,7 +447,6 @@ function evaluateTrustAndFlag(
     reasons.push(`User has ${priorFakeReports} prior dismissed report(s)`);
   }
 
-  // Soft contradiction check: Severe + Hospital/School selected, but description mentions minor/tiny/joke
   const mentionsMinor = /\b(minor|tiny|small|little|scratch|joke|funny|test)\b/i.test(
     descLower
   );
@@ -421,14 +459,14 @@ function evaluateTrustAndFlag(
     reasons.push('Severity vs. description mismatch');
   }
 
-  // Very short description with high severity
   if (input.description.trim().length < 18 && input.damage_severity === 'Severe') {
     score -= 10;
     reasons.push('Brief text for severe claim');
   }
 
-  const boundedTrust = Math.min(99, Math.max(15, Math.round(score)));
-  const isSuspectedFake = boundedTrust < 55 || priorFakeReports >= 2;
+  const boundedTrust = Math.min(99, Math.max(12, Math.round(score)));
+  const isSuspectedFake =
+    boundedTrust < 55 || priorFakeReports >= 2 || isDuplicatePhoto;
 
   return {
     trust_score: boundedTrust,
@@ -638,7 +676,7 @@ export async function submitComplaint(
 
     const trustMeta = evaluateTrustAndFlag(
       input,
-      Boolean(uploadedImageUrl || input.imageFile),
+      uploadedImageUrl,
       existingList
     );
 
@@ -684,10 +722,9 @@ export async function submitComplaint(
         nnMerged.assigned_department ?? target.assigned_department
       );
 
-      const mergedTrust = Math.min(
-        99,
-        Math.max(target.trust_score ?? 75, trustMeta.trust_score, 84)
-      );
+      const mergedTrust = trustMeta.is_suspected_fake
+        ? trustMeta.trust_score
+        : Math.min(99, Math.max(target.trust_score ?? 75, trustMeta.trust_score, 84));
 
       const updatedComplaint: ComplaintRecord = {
         ...target,
@@ -704,7 +741,7 @@ export async function submitComplaint(
         report_count: nextCount,
         image_url: uploadedImageUrl ?? target.image_url,
         trust_score: mergedTrust,
-        is_suspected_fake: false,
+        is_suspected_fake: trustMeta.is_suspected_fake,
         verification_reason: `Crowd-merged (${nextCount} reports) · ${trustMeta.verification_reason}`,
         updated_at: nowIso,
       };
