@@ -3,6 +3,8 @@ import {
   AlertCircle,
   BadgeCheck,
   Building2,
+  Eye,
+  EyeOff,
   KeyRound,
   Mail,
   ShieldCheck,
@@ -86,18 +88,22 @@ export function AuthCard({
   const [citizenIdentifier, setCitizenIdentifier] = useState('');
   const [citizenNid, setCitizenNid] = useState('');
   const [citizenPassword, setCitizenPassword] = useState('');
+  const [showCitizenPassword, setShowCitizenPassword] = useState(false);
 
   // Officer fields
   const [officerIdentifier, setOfficerIdentifier] = useState('officer@dncc.gov.bd');
   const [officerDepartment, setOfficerDepartment] =
     useState<Department>('City Corporation');
   const [officerPasscode, setOfficerPasscode] = useState('');
+  const [showOfficerPasscode, setShowOfficerPasscode] = useState(false);
 
   const [error, setError] = useState('');
 
   useEffect(() => {
     setActiveTab(initialTab);
     setError('');
+    setShowCitizenPassword(false);
+    setShowOfficerPasscode(false);
   }, [initialTab]);
 
   useEffect(() => {
@@ -284,6 +290,7 @@ export function AuthCard({
             onClick={() => {
               setActiveTab('citizen');
               setError('');
+              setShowCitizenPassword(false);
             }}
             className={`py-2 px-3 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'citizen'
@@ -301,6 +308,7 @@ export function AuthCard({
             onClick={() => {
               setActiveTab('officer');
               setError('');
+              setShowOfficerPasscode(false);
             }}
             className={`py-2 px-3 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'officer'
@@ -330,6 +338,7 @@ export function AuthCard({
                   onClick={() => {
                     setCitizenMode('login');
                     setError('');
+                    setShowCitizenPassword(false);
                   }}
                   className={`px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
                     citizenMode === 'login'
@@ -344,6 +353,7 @@ export function AuthCard({
                   onClick={() => {
                     setCitizenMode('register');
                     setError('');
+                    setShowCitizenPassword(false);
                   }}
                   className={`px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
                     citizenMode === 'register'
@@ -451,15 +461,27 @@ export function AuthCard({
                 />
                 <input
                   id="citizen-password"
-                  type="password"
+                  type={showCitizenPassword ? 'text' : 'password'}
                   value={citizenPassword}
                   onChange={(e) => {
                     setCitizenPassword(e.target.value);
                     if (error) setError('');
                   }}
                   placeholder="Enter your password"
-                  className="w-full pl-9 pr-3.5 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
+                  className="w-full pl-9 pr-10 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowCitizenPassword((prev) => !prev)}
+                  aria-label={showCitizenPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] focus:outline-none cursor-pointer"
+                >
+                  {showCitizenPassword ? (
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </div>
 
@@ -560,15 +582,27 @@ export function AuthCard({
                 />
                 <input
                   id="officer-passcode-input"
-                  type="password"
+                  type={showOfficerPasscode ? 'text' : 'password'}
                   value={officerPasscode}
                   onChange={(e) => {
                     setOfficerPasscode(e.target.value);
                     if (error) setError('');
                   }}
                   placeholder="Enter municipal officer passcode"
-                  className="w-full pl-9 pr-3.5 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
+                  className="w-full pl-9 pr-10 py-2.5 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowOfficerPasscode((prev) => !prev)}
+                  aria-label={showOfficerPasscode ? 'Hide passcode' : 'Show passcode'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] focus:outline-none cursor-pointer"
+                >
+                  {showOfficerPasscode ? (
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </div>
 
