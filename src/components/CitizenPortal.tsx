@@ -959,7 +959,7 @@ export function CitizenPortal({
                           </div>
                         </div>
 
-                        <span className="font-mono text-xs font-semibold text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded tabular-nums shrink-0">
+                        <span className="font-mono text-xs font-bold text-[#0F766E] bg-gradient-to-r from-[#ECFDF5] to-[#CCFBF1] border border-[#5EEAD4] px-2.5 py-0.5 rounded-md tabular-nums shrink-0">
                           {item.priority_score.toFixed(1)}
                         </span>
                       </div>
