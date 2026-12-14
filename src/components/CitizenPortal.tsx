@@ -313,8 +313,12 @@ export function CitizenPortal({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#0F172A]">
-            Civic Hazard Intake &amp; Live Status
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+            <span className="bg-gradient-to-r from-[#059669] to-[#0284C7] bg-clip-text text-transparent">
+              Civic Hazard Intake
+            </span>{' '}
+            <span className="text-[#1E293B]">&amp;</span>{' '}
+            <span className="text-[#2563EB]">Live Status</span>
           </h1>
           <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
             Report road hazards for instant AI triage and department routing.
