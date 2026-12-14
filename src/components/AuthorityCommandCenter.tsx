@@ -272,7 +272,15 @@ export function AuthorityCommandCenter({
             )}
 
             <div className="lg:hidden flex items-center gap-2">
-              <span className="font-mono text-xl font-semibold text-[#0F172A] tabular-nums">
+              <span
+                style={{
+                  backgroundColor: '#ECFDF5',
+                  backgroundImage: 'linear-gradient(90deg, #ECFDF5 0%, #CCFBF1 100%)',
+                  border: '1px solid #5EEAD4',
+                  color: '#0F766E',
+                }}
+                className="font-mono text-lg font-bold px-2.5 py-0.5 rounded-lg tabular-nums"
+              >
                 {item.priority_score.toFixed(1)}
               </span>
               <UrgencyBadge level={item.urgency_level} />
@@ -385,10 +393,18 @@ export function AuthorityCommandCenter({
             <div className="hidden lg:flex items-center gap-2.5">
               <UrgencyBadge level={item.urgency_level} />
               <div className="text-right">
-                <span className="text-[11px] text-[#64748B] block leading-none">
+                <span className="text-[11px] text-[#64748B] block leading-none mb-1">
                   Priority Score
                 </span>
-                <span className="font-mono text-2xl font-semibold text-[#0F172A] tabular-nums">
+                <span
+                  style={{
+                    backgroundColor: '#ECFDF5',
+                    backgroundImage: 'linear-gradient(90deg, #ECFDF5 0%, #CCFBF1 100%)',
+                    border: '1px solid #5EEAD4',
+                    color: '#0F766E',
+                  }}
+                  className="inline-block font-mono text-2xl font-bold px-3 py-1 rounded-lg tabular-nums"
+                >
                   {item.priority_score.toFixed(1)}
                 </span>
               </div>
