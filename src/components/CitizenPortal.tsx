@@ -324,9 +324,22 @@ export function CitizenPortal({
             Report road hazards for instant AI triage and department routing.
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-[#F1F5F9] to-[#ECFDF5] border border-[#CBD5E1] text-xs text-[#475569] tabular-nums whitespace-nowrap self-start sm:self-auto">
+        <div
+          style={{
+            background: 'linear-gradient(90deg, #ECFDF5 0%, #E0F2FE 100%)',
+            borderColor: '#99F6E4',
+          }}
+          className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-medium text-[#334155] tabular-nums whitespace-nowrap self-start sm:self-auto"
+        >
           <span>Active Public Reports:</span>
-          <span className="font-mono font-bold text-[#0F766E] bg-[#CCFBF1] border border-[#5EEAD4] px-2 py-0.5 rounded-full">
+          <span
+            style={{
+              backgroundColor: '#CCFBF1',
+              borderColor: '#5EEAD4',
+              color: '#0F766E',
+            }}
+            className="font-mono font-bold border px-2 py-0.5 rounded-full"
+          >
             {complaints.filter((c) => c.status !== 'Resolved').length}
           </span>
         </div>
@@ -430,4 +443,414 @@ export function CitizenPortal({
             <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0]">
                 <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#0F766E] shrink-0" aria-hidden="
+                  <FileText className="w-4 h-4 text-[#0F766E] shrink-0" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-[#0F172A]">
+                    Issue Description
+                  </h3>
+                </div>
+
+                <div className="relative" ref={samplesMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setSamplesOpen((prev) => !prev)}
+                    aria-expanded={samplesOpen}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#475569] bg-[#F8FAFC] hover:bg-slate-100 hover:text-[#0F172A] border border-[#E2E8F0] rounded-md transition-colors cursor-pointer"
+                  >
+                    <span>Quick Samples</span>
+                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+
+                  {samplesOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 mt-1.5 w-60 bg-white border border-[#E2E8F0] rounded-lg z-20 py-1 divide-y divide-slate-100"
+                    >
+                      {SAMPLE_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => applySamplePreset(preset)}
+                          className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                        >
+                          <div className="text-xs font-medium text-[#0F172A]">
+                            {preset.label}
+                          </div>
+                          <div className="text-[11px] text-[#64748B] truncate">
+                            {preset.road_name}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="issue-description"
+                  className="block text-xs font-medium text-[#0F172A] mb-1.5"
+                >
+                  Hazard Details (NLP Analysis)
+                </label>
+                <textarea
+                  id="issue-description"
+                  rows={3}
+                  value={description}
+                  onChange={(e) => {
+                    setDescription(e.target.value);
+                    if (formError) setFormError('');
+                  }}
+                  placeholder="Describe road collapse, water depth, exposed cables, or blocked access..."
+                  className="w-full px-3 py-2 text-sm text-[#0F172A] bg-white border border-[#E2E8F0] rounded-lg placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 resize-y"
+                />
+              </div>
+            </div>
+
+            {/* Card 3: Impact & Evidence + Submit */}
+            <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2 pb-2.5 border-b border-[#E2E8F0]">
+                <AlertTriangle
+                  className="w-4 h-4 text-[#0F766E] shrink-0"
+                  aria-hidden="true"
+                />
+                <h3 className="text-sm font-semibold text-[#0F172A]">
+                  Impact &amp; Evidence
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <span className="block text-xs font-medium text-[#0F172A] mb-1.5">
+                    Traffic &amp; Pedestrian Volume
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Traffic and Pedestrian Volume"
+                    className="grid grid-cols-3 p-1 bg-slate-100 border border-[#E2E8F0] rounded-lg gap-1"
+                  >
+                    {TRAFFIC_OPTIONS.map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setTrafficVolume(option)}
+                        className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                          trafficVolume === option
+                            ? 'bg-white text-[#0F172A] border border-[#E2E8F0]'
+                            : 'text-[#475569] hover:text-[#0F172A] border border-transparent'
+                        }`}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-xs font-medium text-[#0F172A] mb-1.5">
+                    Damage / Waterlogging Severity
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Damage or Waterlogging Severity"
+                    className="grid grid-cols-3 p-1 bg-slate-100 border border-[#E2E8F0] rounded-lg gap-1"
+                  >
+                    {SEVERITY_OPTIONS.map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setDamageSeverity(option)}
+                        className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                          damageSeverity === option
+                            ? 'bg-white text-[#0F172A] border border-[#E2E8F0]'
+                            : 'text-[#475569] hover:text-[#0F172A] border border-transparent'
+                        }`}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-xs font-medium text-[#0F172A] mb-1.5">
+                  Photo Evidence <span className="text-[#64748B] font-normal">(Optional)</span>
+                </span>
+
+                {!previewUrl ? (
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDragging(false);
+                      const file = e.dataTransfer.files?.[0] ?? null;
+                      handleImageSelect(file);
+                    }}
+                    onClick={() => fileInputRef.current?.click()}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
+                    className={`border border-dashed rounded-lg px-4 py-4 text-center cursor-pointer transition-colors ${
+                      isDragging
+                        ? 'border-[#0F766E] bg-teal-50/40'
+                        : 'border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#94A3B8]'
+                    }`}
+                  >
+                    <ImagePlus
+                      className="w-5 h-5 text-[#64748B] mx-auto mb-1.5"
+                      aria-hidden="true"
+                    />
+                    <p className="text-xs sm:text-sm font-medium text-[#0F172A]">
+                      Click to attach photo or drag and drop
+                    </p>
+                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                      PNG, JPG, or WEBP
+                    </p>
+                  </div>
+                ) : (
+                  <div className="relative inline-flex items-center gap-3 p-2.5 pr-10 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
+                    <img
+                      src={previewUrl}
+                      alt="Uploaded hazard preview"
+                      className="w-14 h-14 object-cover rounded-md border border-[#E2E8F0] shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-medium text-[#0F172A] truncate max-w-[220px]">
+                        {imageFile?.name ?? 'Attached Photo'}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] tabular-nums">
+                        {imageFile
+                          ? `${Math.max(1, Math.round(imageFile.size / 1024))} KB`
+                          : 'Ready'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleImageSelect(null);
+                        if (fileInputRef.current) fileInputRef.current.value = '';
+                      }}
+                      aria-label="Remove selected photo"
+                      className="absolute top-2 right-2 p-1 rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-slate-200/70 transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    handleImageSelect(file);
+                  }}
+                />
+              </div>
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="px-3.5 py-2.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg"
+                >
+                  {formError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full py-2.5 px-4 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#0D635C] disabled:opacity-70 rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    <span>Analyzing Hazard &amp; Routing Department...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                    <span>Run AI Triage &amp; Submit Report</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Right Panel: 5 Columns — Instant AI Triage Receipt & Live Public Tracker */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Card 1: Instant AI Triage Receipt Card */}
+          <section
+            aria-labelledby="triage-receipt-heading"
+            className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5"
+          >
+            {latestReceipt ? (
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-teal-50 border border-teal-200 text-[#0F766E] flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <h2
+                        id="triage-receipt-heading"
+                        className="text-sm font-semibold text-[#0F172A]"
+                      >
+                        AI Triage Assessment Complete
+                      </h2>
+                      <p className="text-xs text-[#64748B] truncate max-w-[260px]">
+                        {latestReceipt.complaint.road_name} ·{' '}
+                        <span className="font-mono tabular-nums">
+                          {latestReceipt.complaint.id}
+                        </span>
+                        {latestReceipt.complaint.submitted_by && (
+                          <> · {latestReceipt.complaint.submitted_by}</>
+                        )}
+                      </p>
+                      <p className="inline-flex items-center gap-1 text-[11px] text-[#475569] tabular-nums mt-0.5">
+                        <Clock className="w-3 h-3 text-[#64748B] shrink-0" aria-hidden="true" />
+                        <span>
+                          Submitted:{' '}
+                          {latestReceipt.submittedAt ?? latestReceipt.complaint.submittedAt}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {latestReceipt.merged && (
+                  <div className="flex items-start gap-2.5 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+                    <GitMerge
+                      className="w-4 h-4 text-amber-700 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <span className="font-semibold">Crowd-Merged Report:</span> Combined
+                      with an active report on{' '}
+                      <span className="font-medium">{latestReceipt.complaint.road_name}</span>{' '}
+                      to escalate priority.
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <div className="flex items-baseline justify-between mb-1.5">
+                    <span className="text-xs font-medium text-[#475569]">
+                      Computed Priority Score
+                    </span>
+                    <div className="font-mono text-xl font-semibold text-[#0F172A] tabular-nums">
+                      {latestReceipt.complaint.priority_score.toFixed(1)}{' '}
+                      <span className="text-xs font-normal text-[#64748B]">/ 100</span>
+                    </div>
+                  </div>
+                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-[#E2E8F0]">
+                    <div
+                      className={`h-full transition-all duration-300 ${getScoreBarColor(
+                        latestReceipt.complaint.urgency_level
+                      )}`}
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.max(0, latestReceipt.complaint.priority_score)
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
+                    <span className="text-[11px] text-[#64748B] block mb-1">
+                      Urgency Level
+                    </span>
+                    <UrgencyBadge level={latestReceipt.complaint.urgency_level} />
+                  </div>
+                  <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
+                    <span className="text-[11px] text-[#64748B] block mb-1">
+                      Assigned Authority
+                    </span>
+                    <span className="text-xs font-semibold text-[#0F172A] block truncate">
+                      {latestReceipt.complaint.assigned_department}
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
+                    <span className="text-[11px] text-[#64748B] block mb-1">
+                      Recommended SLA
+                    </span>
+                    <span className="text-xs font-semibold text-[#0F172A] tabular-nums block">
+                      {latestReceipt.complaint.recommended_sla}
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
+                    <span className="text-[11px] text-[#64748B] block mb-1">
+                      Crowd Reports
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums block">
+                      {latestReceipt.complaint.report_count}{' '}
+                      {latestReceipt.complaint.report_count === 1 ? 'Report' : 'Reports'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
+                    <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2
+                      id="triage-receipt-heading"
+                      className="text-sm font-semibold text-[#0F172A] truncate"
+                    >
+                      Instant AI Triage Receipt
+                    </h2>
+                    <p className="text-xs text-[#64748B] truncate">
+                      Submit a report to view priority score &amp; SLA
+                    </p>
+                  </div>
+                </div>
+                <span className="font-mono text-[11px] text-[#64748B] tabular-nums shrink-0">
+                  0–100
+                </span>
+              </div>
+            )}
+          </section>
+
+          {/* Card 2: Live Public Road Status Tracker */}
+          <section
+            aria-labelledby="public-tracker-heading"
+            className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden"
+          >
+            <div className="px-4 sm:px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between gap-3">
+              <div>
+                <h2
+                  id="public-tracker-heading"
+                  className="text-sm font-semibold text-[#0F172A]"
+                >
+                  Live Public Road Status Tracker
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Real-time municipal queue transparency
+                </p>
+              </div>
+              <span className="font-mono text-xs font-medium text-[#475569] tabular-nums">
+                {sortedTracker.length} {sortedTracker.length === 1 ? 'Road' : 'Roads'}
+              </span>
+            </div>
+
+            {/* Compact Search & My Reports Only Toolbar */}
+            <div className="px-4 sm:px
