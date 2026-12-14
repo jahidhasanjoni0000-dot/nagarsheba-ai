@@ -314,11 +314,17 @@ export function CitizenPortal({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            <span className="bg-gradient-to-r from-[#059669] to-[#0284C7] bg-clip-text text-transparent">
+            <span
+              style={{
+                background: 'linear-gradient(90deg, #059669 0%, #0284C7 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+              }}
+            >
               Civic Hazard Intake
             </span>{' '}
-            <span className="text-[#1E293B]">&amp;</span>{' '}
-            <span className="text-[#2563EB]">Live Status</span>
+            <span style={{ color: '#1E293B' }}>&amp;</span>{' '}
+            <span style={{ color: '#2563EB' }}>Live Status</span>
           </h1>
           <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
             Report road hazards for instant AI triage and department routing.
@@ -327,18 +333,19 @@ export function CitizenPortal({
         <div
           style={{
             background: 'linear-gradient(90deg, #ECFDF5 0%, #E0F2FE 100%)',
-            borderColor: '#99F6E4',
+            border: '1px solid #99F6E4',
+            color: '#334155',
           }}
-          className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-medium text-[#334155] tabular-nums whitespace-nowrap self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium tabular-nums whitespace-nowrap self-start sm:self-auto"
         >
           <span>Active Public Reports:</span>
           <span
             style={{
               backgroundColor: '#CCFBF1',
-              borderColor: '#5EEAD4',
+              border: '1px solid #5EEAD4',
               color: '#0F766E',
             }}
-            className="font-mono font-bold border px-2 py-0.5 rounded-full"
+            className="font-mono font-bold px-2 py-0.5 rounded-full"
           >
             {complaints.filter((c) => c.status !== 'Resolved').length}
           </span>
@@ -681,176 +688,3 @@ export function CitizenPortal({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4" aria-hidden="true" />
-                    <span>Run AI Triage &amp; Submit Report</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Right Panel: 5 Columns — Instant AI Triage Receipt & Live Public Tracker */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Card 1: Instant AI Triage Receipt Card */}
-          <section
-            aria-labelledby="triage-receipt-heading"
-            className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5"
-          >
-            {latestReceipt ? (
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-teal-50 border border-teal-200 text-[#0F766E] flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <h2
-                        id="triage-receipt-heading"
-                        className="text-sm font-semibold text-[#0F172A]"
-                      >
-                        AI Triage Assessment Complete
-                      </h2>
-                      <p className="text-xs text-[#64748B] truncate max-w-[260px]">
-                        {latestReceipt.complaint.road_name} ·{' '}
-                        <span className="font-mono tabular-nums">
-                          {latestReceipt.complaint.id}
-                        </span>
-                        {latestReceipt.complaint.submitted_by && (
-                          <> · {latestReceipt.complaint.submitted_by}</>
-                        )}
-                      </p>
-                      <p className="inline-flex items-center gap-1 text-[11px] text-[#475569] tabular-nums mt-0.5">
-                        <Clock className="w-3 h-3 text-[#64748B] shrink-0" aria-hidden="true" />
-                        <span>
-                          Submitted:{' '}
-                          {latestReceipt.submittedAt ?? latestReceipt.complaint.submittedAt}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {latestReceipt.merged && (
-                  <div className="flex items-start gap-2.5 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
-                    <GitMerge
-                      className="w-4 h-4 text-amber-700 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <span className="font-semibold">Crowd-Merged Report:</span> Combined
-                      with an active report on{' '}
-                      <span className="font-medium">{latestReceipt.complaint.road_name}</span>{' '}
-                      to escalate priority.
-                    </div>
-                  </div>
-                )}
-
-                <div>
-                  <div className="flex items-baseline justify-between mb-1.5">
-                    <span className="text-xs font-medium text-[#475569]">
-                      Computed Priority Score
-                    </span>
-                    <div className="font-mono text-xl font-semibold text-[#0F172A] tabular-nums">
-                      {latestReceipt.complaint.priority_score.toFixed(1)}{' '}
-                      <span className="text-xs font-normal text-[#64748B]">/ 100</span>
-                    </div>
-                  </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-[#E2E8F0]">
-                    <div
-                      className={`h-full transition-all duration-300 ${getScoreBarColor(
-                        latestReceipt.complaint.urgency_level
-                      )}`}
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.max(0, latestReceipt.complaint.priority_score)
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
-                    <span className="text-[11px] text-[#64748B] block mb-1">
-                      Urgency Level
-                    </span>
-                    <UrgencyBadge level={latestReceipt.complaint.urgency_level} />
-                  </div>
-                  <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
-                    <span className="text-[11px] text-[#64748B] block mb-1">
-                      Assigned Authority
-                    </span>
-                    <span className="text-xs font-semibold text-[#0F172A] block truncate">
-                      {latestReceipt.complaint.assigned_department}
-                    </span>
-                  </div>
-                  <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
-                    <span className="text-[11px] text-[#64748B] block mb-1">
-                      Recommended SLA
-                    </span>
-                    <span className="text-xs font-semibold text-[#0F172A] tabular-nums block">
-                      {latestReceipt.complaint.recommended_sla}
-                    </span>
-                  </div>
-                  <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
-                    <span className="text-[11px] text-[#64748B] block mb-1">
-                      Crowd Reports
-                    </span>
-                    <span className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums block">
-                      {latestReceipt.complaint.report_count}{' '}
-                      {latestReceipt.complaint.report_count === 1 ? 'Report' : 'Reports'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
-                    <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2
-                      id="triage-receipt-heading"
-                      className="text-sm font-semibold text-[#0F172A] truncate"
-                    >
-                      Instant AI Triage Receipt
-                    </h2>
-                    <p className="text-xs text-[#64748B] truncate">
-                      Submit a report to view priority score &amp; SLA
-                    </p>
-                  </div>
-                </div>
-                <span className="font-mono text-[11px] text-[#64748B] tabular-nums shrink-0">
-                  0–100
-                </span>
-              </div>
-            )}
-          </section>
-
-          {/* Card 2: Live Public Road Status Tracker */}
-          <section
-            aria-labelledby="public-tracker-heading"
-            className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden"
-          >
-            <div className="px-4 sm:px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between gap-3">
-              <div>
-                <h2
-                  id="public-tracker-heading"
-                  className="text-sm font-semibold text-[#0F172A]"
-                >
-                  Live Public Road Status Tracker
-                </h2>
-                <p className="text-xs text-[#64748B]">
-                  Real-time municipal queue transparency
-                </p>
-              </div>
-              <span className="font-mono text-xs font-medium text-[#475569] tabular-nums">
-                {sortedTracker.length} {sortedTracker.length === 1 ? 'Road' : 'Roads'}
-              </span>
-            </div>
-
-            {/* Compact Search & My Reports Only Toolbar */}
-            <div className="px-4 sm:px
